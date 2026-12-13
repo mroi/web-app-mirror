@@ -18,16 +18,17 @@ let corsAllowedOrigins: Set<String>()
 let userCSSFiles = Array<String>()
 let userJavaScriptFiles = Array<String>()
 
-// URL path prefixes to cache. A URL is cached if its path starts with any of these.
+// Host-qualified URL prefixes to cache, in the form "<host>/<path prefix>".
 let cachePrefixes = [
-	"/static/",
-	"/assets/",
+	"example.com/assets/",
+	"example.com/static/"
 ]
 
 // If false, cache hits are served from disk. If true, always re-fetch from origin (still updates cache).
 let alwaysRefetchCache = true
 
 func shouldCache(url: URL) -> Bool {
-	let path = url.path
-	return cachePrefixes.contains { path.hasPrefix($0) }
+	guard let host = url.host() else { return false }
+	let hostAndPath = host + url.path
+	return cachePrefixes.contains { hostAndPath.hasPrefix($0) }
 }

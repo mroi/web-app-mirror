@@ -65,8 +65,11 @@ actor FileCache {
 	}
 
 	private func cacheFile(_ url: URL) -> URL {
+		let host = url.host() ?? "unknown-host"
 		let path = url.path.isEmpty ? "/" : url.path
-		return directory.appendingPathComponent(path, isDirectory: false)
+		return directory
+			.appendingPathComponent(host, isDirectory: true)
+			.appendingPathComponent(path, isDirectory: false)
 	}
 
 	private func mimeType(for fileExtension: String) -> String? {
