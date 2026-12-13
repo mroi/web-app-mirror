@@ -15,22 +15,18 @@ struct ProxyHandler: Sendable {
 			)
 		}
 
-		let upstreamBaseURL: URL
-		if let requestedOrigin = request.headers.first(where: {
-			$0.name.rawName.lowercased() == "x-proxy-origin"
-		})?.value {
-			guard let configuredOrigin = proxyOrigins.first(where: { origin(of: $0) == requestedOrigin }) else {
-				return makeEmptyResponse(statusCode: 400, request: request)
-			}
-			upstreamBaseURL = configuredOrigin
-		} else if let defaultOrigin = proxyOrigins.first {
-			upstreamBaseURL = defaultOrigin
-		} else {
-			return makeEmptyResponse(statusCode: 500, request: request)
+		// route https://localhost:8080/<host>/<path> to https://<host>/<path>
+		let remainder = request.uri.path.dropFirst()
+		let host = String(remainder.prefix { $0 != "/" })
+		guard !host.isEmpty, proxyOrigins.contains(host) else {
+			return makeEmptyResponse(statusCode: 400, request: request)
 		}
+		let requestPath = String(remainder.dropFirst(host.count))
 
-		var components = URLComponents(url: upstreamBaseURL, resolvingAgainstBaseURL: true)!
-		components.path = request.uri.path.isEmpty ? "/" : request.uri.path
+		var components = URLComponents()
+		components.scheme = "https"
+		components.host = host
+		components.path = requestPath.isEmpty ? "/" : requestPath
 		if let query = request.uri.query {
 			components.query = query
 		}
@@ -83,19 +79,6 @@ struct ProxyHandler: Sendable {
 		}
 
 		return headers
-	}
-
-	private func origin(of url: URL) -> String? {
-		guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-			let scheme = components.scheme,
-			let host = components.host
-		else {
-			return nil
-		}
-
-		let formattedHost = host.contains(":") ? "[\(host)]" : host
-		let port = components.port.map { ":\($0)" } ?? ""
-		return "\(scheme)://\(formattedHost)\(port)"
 	}
 
 	private func makeHeaders(_ values: [String: String]) -> HTTPFields {
@@ -157,11 +140,11 @@ struct ProxyHandler: Sendable {
 		req.httpMethod = request.method.rawValue
 		req.timeoutInterval = 30
 
-		let skipHeaders: Set<String> = ["host", "connection", "transfer-encoding", "x-proxy-origin"]
+		let skipHeaders: Set<String> = ["host", "connection", "transfer-encoding"]
 		for header in request.headers {
 			let name = header.name.rawName.lowercased()
 			if !skipHeaders.contains(name) {
-				req.setValue(header.value, forHTTPHeaderField: header.name.rawName) 
+				req.setValue(header.value, forHTTPHeaderField: header.name.rawName)
 			}
 		}
 

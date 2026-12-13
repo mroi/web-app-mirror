@@ -1,11 +1,11 @@
 import Foundation
 
 // The URL the WebView opens through the local proxy.
-let startingURL = URL(string: "http://127.0.0.1:8080/")!
+let startingURL = URL(string: "http://127.0.0.1:8080/example.com/")!
 
-// Upstream base URLs accepted for proxy routing. The first URL is the default origin.
-let proxyOrigins = [
-	URL(string: "https://example.com/")!
+// Upstream origins the proxy forwards to. Requests for other origins are rejected.
+let proxyOrigins: Set<String> = [
+	"example.com"
 ]
 
 // Optional Common Name of the Keychain identity used to serve the proxy via HTTPS.
