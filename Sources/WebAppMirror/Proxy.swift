@@ -37,7 +37,9 @@ struct ProxyHandler: Sendable {
 		if shouldCache(url: target), !alwaysRefetchCache, let entry = await cache.read(target) {
 			var headers = await cache.generateHeaders(for: target)
 			headers.merge(corsHeaders(for: request)) { _, corsValue in corsValue }
-			return makeResponse(body: entry.body, statusCode: entry.statusCode, headers: headers)
+			let body = bodyFixup(entry.body, url: target, contentType: headers["Content-Type"])
+			headers["Content-Length"] = "\(body.count)"
+			return makeResponse(body: body, statusCode: entry.statusCode, headers: headers)
 		}
 
 		guard let (data, statusCode, contentType) = try? await fetch(target, request: request) else {
@@ -45,7 +47,7 @@ struct ProxyHandler: Sendable {
 		}
 
 		return makeResponse(
-			body: data,
+			body: bodyFixup(data, url: target, contentType: contentType),
 			statusCode: statusCode,
 			headers: corsHeaders(for: request),
 			contentType: contentType

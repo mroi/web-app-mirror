@@ -32,3 +32,16 @@ func shouldCache(url: URL) -> Bool {
 	let hostAndPath = host + url.path
 	return cachePrefixes.contains { hostAndPath.hasPrefix($0) }
 }
+
+// Applied to every response body before it is sent to the client. Customize this to fix URLs.
+func bodyFixup(_ data: Data, url: URL, contentType: String?) -> Data {
+	// rewrite CSS url(/<path>) to url(/<host>/<path>) so they correctly load through the proxy
+	let isCSS = url.pathExtension.lowercased() == "css" || contentType?.hasPrefix("text/css") == true
+	guard isCSS, let host = url.host(), let css = String(data: data, encoding: .utf8) else {
+		return data
+	}
+	let rewritten = css.replacing(#/url\(\s*(["']?)/(?!/)/#) { match in
+		"url(\(match.1)/\(host)/"
+	}
+	return Data(rewritten.utf8)
+}
